@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kuyumcu Alış / Satış Hesap</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 520px; margin: 28px auto; padding: 0 14px; }
+    h2 { margin: 0 0 6px; }
+    .muted { color:#666; font-size: 14px; margin: 0 0 14px; }
+    label { display:block; margin-top: 14px; margin-bottom: 6px; font-weight: 600; }
+    input, select, button { width: 100%; padding: 12px; font-size: 16px; }
+    button { margin-top: 14px; cursor: pointer; }
+    .row { display:flex; gap:10px; }
+    .row > div { flex:1; }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 14px; }
+    .title { font-size: 13px; color:#666; margin-bottom: 6px; }
+    .price { font-size: 22px; font-weight: 700; }
+    .detail { margin-top: 10px; font-size: 13px; color:#666; line-height: 1.35; }
+    .box { border: 1px solid #eee; background:#fafafa; border-radius: 10px; padding: 12px; margin-top: 12px; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <h2>Alış / Satış Hesap</h2>
+  <p class="muted">Şimdilik kural: <b>Satış = baz + 45₺</b> • <b>Alış = baz − 45₺</b></p>
+
+  <label>Hesap tipi</label>
+  <select id="mode">
+    <option value="single">Ziynet (tek fiyat)</option>
+    <option value="gram">Gram bazlı (ayar + gram)</option>
+  </select>
+
+  <div class="box" id="singleBox">
+    <label>Ürün</label>
+    <select id="product">
+      <option value="tam">Tam Altın</option>
+      <option value="yarim">Yarım Altın</option>
+      <option value="ceyrek">Çeyrek Altın</option>
+      <option value="ata">Ata Altın</option>
+      <option value="kucuk">Küçük Altın</option>
+    </select>
+
+    <label>Toptancı fiyatı (₺)</label>
+    <input id="wholesaleSingle" type="number" inputmode="decimal" placeholder="Örn: 12500" />
+  </div>
+
+  <div class="box hidden" id="gramBox">
+    <label>Ürün</label>
+    <select id="productGram">
+      <option value="bilezik">Bilezik</option>
+      <option value="zincir">Zincir</option>
+      <option value="yuzuk">Yüzük</option>
+      <option value="diger">Diğer (gram bazlı)</option>
+    </select>
+
+    <div class="row">
+      <div>
+        <label>Ayar</label>
+        <select id="karat">
+          <option value="24">24 ayar</option>
+          <option value="22">22 ayar</option>
+          <option value="14">14 ayar</option>
+          <option value="8">8 ayar</option>
+        </select>
+      </div>
+      <div>
+        <label>Gram</label>
+        <input id="grams" type="number" inputmode="decimal" placeholder="Örn: 10.25" />
+      </div>
+    </div>
+
+    <label>Toptancı gram fiyatı (₺) — seçilen ayar için</label>
+    <input id="wholesalePerGram" type="number" inputmode="decimal" placeholder="Örn: 2450" />
+
+    <div class="detail">
+      Baz = <b>Gram × Toptancı(₺/gr)</b> (Ayar seçimi sadece kayıt/ekran içindir; şimdilik çarpana girmiyor.)
+    </div>
+  </div>
+
+  <button id="btn">Hesapla</button>
+
+  <div class="grid">
+    <div class="card">
+      <div class="title">ALIŞ</div>
+      <div class="price" id="buy">-</div>
+    </div>
+    <div class="card">
+      <div class="title">SATIŞ</div>
+      <div class="price" id="sell">-</div>
+    </div>
+  </div>
+
+  <div class="detail" id="detail"></div>
+
+<script>
+  // Şimdilik her şeyde aynı:
+  const RULE = { sellDelta: 45, buyDelta: -45, roundTo: 1 }; // roundTo=5 yaparsan en yakın 5₺
+
+  function roundToStep(value, step) {
+    if (!step || step <= 1) return value;
+    return Math.round(value / step) * step;
+  }
+
+  function fmtTRY(n) {
+    return n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
+  }
+
+  function setModeUI() {
+    const mode = document.getElementById("mode").value;
+    document.getElementById("singleBox").classList.toggle("hidden", mode !== "single");
+    document.getElementById("gramBox").classList.toggle("hidden", mode !== "gram");
+    document.getElementById("detail").textContent = "";
+    document.getElementById("buy").textContent = "-";
+    document.getElementById("sell").textContent = "-";
+  }
+
+  function calc() {
+    const mode = document.getElementById("mode").value;
+
+    let base = 0;
+    let title = "";
+
+    if (mode === "single") {
+      const productText = document.getElementById("product").selectedOptions[0].text;
+      const w = Number(document.getElementById("wholesaleSingle").value);
+      if (!w || w <= 0) { alert("Toptancı fiyatını gir (0'dan büyük)."); return; }
+      base = w;
+      title = productText;
+    } else {
+      const productText = document.getElementById("productGram").selectedOptions[0].text;
+      const karatText = document.getElementById("karat").selectedOptions[0].text;
+      const grams = Number(document.getElementById("grams").value);
+      const perGram = Number(document.getElementById("wholesalePerGram").value);
+
+      if (!grams || grams <= 0) { alert("Gram gir (0'dan büyük)."); return; }
+      if (!perGram || perGram <= 0) { alert("Toptancı gram fiyatını gir (0'dan büyük)."); return; }
+
+      base = grams * perGram;
+      title = `${productText} • ${karatText} • ${grams}gr`;
+    }
+
+    let sell = base + RULE.sellDelta;
+    let buy  = base + RULE.buyDelta;
+
+    sell = roundToStep(sell, RULE.roundTo);
+    buy  = roundToStep(buy, RULE.roundTo);
+
+    document.getElementById("sell").textContent = fmtTRY(sell);
+    document.getElementById("buy").textContent  = fmtTRY(buy);
+
+    document.getElementById("detail").textContent =
+      `${title} | Baz: ${fmtTRY(base)} | Alış: baz ${RULE.buyDelta} | Satış: baz +${RULE.sellDelta}`;
+  }
+
+  document.getElementById("mode").addEventListener("change", setModeUI);
+  document.getElementById("btn").addEventListener("click", calc);
+
+  setModeUI();
+</script>
+</body>
+</html>
